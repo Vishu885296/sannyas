@@ -137,7 +137,7 @@ class DownloadRepositoryImpl @Inject constructor(
             ),
         )
 
-        val request = DownloadRequest.Builder(track.id, android.net.Uri.parse(track.url))
+        val request = DownloadRequest.Builder(track.id, android.net.Uri.parse(track.url)).setCustomCacheKey(track.id)
             .setMimeType(MediaItem.fromUri(track.url).localConfiguration?.mimeType)
             .build()
 
