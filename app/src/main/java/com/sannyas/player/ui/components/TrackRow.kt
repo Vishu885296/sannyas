@@ -1,3 +1,4 @@
+
 package com.sannyas.player.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sannyas.player.R
 import com.sannyas.player.core.common.compactDuration
+import com.sannyas.player.core.common.formatBytes
 import com.sannyas.player.core.common.spokenDuration
 import com.sannyas.player.core.designsystem.component.NowPlayingIndicator
 import com.sannyas.player.core.designsystem.component.OshoIconButton
@@ -51,14 +53,6 @@ import com.sannyas.player.domain.model.DownloadState
 import com.sannyas.player.domain.model.DownloadStatus
 import com.sannyas.player.domain.model.Track
 
-/**
- * A single talk in a list.
- *
- * Carries a lot of state — playing, resume position, download progress — so the
- * layout keeps a strict left-to-right hierarchy: index or equaliser, then
- * title and metadata, then download affordance, then overflow. The whole row is
- * one semantics node so TalkBack reads it as a sentence rather than six labels.
- */
 @Composable
 fun TrackRow(
     track: Track,
@@ -110,8 +104,6 @@ fun TrackRow(
             .semantics(mergeDescendants = true) { contentDescription = rowDescription },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Leading slot: the equaliser replaces the number for the active track,
-        // which reads faster than tinting the text.
         Box(
             modifier = Modifier.width(28.dp),
             contentAlignment = Alignment.Center,
@@ -158,6 +150,36 @@ fun TrackRow(
                     modifier = Modifier.clearAndSetSemantics { },
                 )
 
+                val downloadSizeLabel = when (downloadStatus?.state) {
+                    DownloadState.DOWNLOADED -> {
+                        val size = downloadStatus.totalBytes.takeIf { it > 0L }
+                            ?: downloadStatus.bytesDownloaded
+                        size.formatBytes()
+                    }
+
+                    DownloadState.DOWNLOADING -> {
+                        val downloaded = downloadStatus.bytesDownloaded.formatBytes()
+                        val total = downloadStatus.totalBytes
+
+                        if (total > 0L) {
+                            "$downloaded / ${total.formatBytes()}"
+                        } else {
+                            "$downloaded downloaded"
+                        }
+                    }
+
+                    else -> null
+                }
+
+                downloadSizeLabel?.let { size ->
+                    Text(
+                        text = size,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.clearAndSetSemantics { },
+                    )
+                }
+
                 if (downloadStatus?.state == DownloadState.DOWNLOADED) {
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
@@ -168,8 +190,6 @@ fun TrackRow(
                 }
             }
 
-            // Resume bar appears only when there is something to resume, so a
-            // fresh series shows a clean list.
             AnimatedVisibility(
                 visible = resumeFraction > 0.01f && !isCurrent,
                 enter = fadeIn(),
@@ -206,7 +226,6 @@ fun TrackRow(
     }
 }
 
-/** Download button that doubles as a progress readout. */
 @Composable
 private fun DownloadAffordance(
     status: DownloadStatus?,
