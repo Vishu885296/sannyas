@@ -44,15 +44,19 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -129,6 +133,7 @@ fun PlayerScreen(
 
     var showQueue by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
+    var showEqualizer by remember { mutableStateOf(false) }
     var showTimer by remember { mutableStateOf(false) }
     var showPlaylists by remember { mutableStateOf(false) }
     var confirmRemoveDownload by remember { mutableStateOf(false) }
@@ -238,6 +243,7 @@ fun PlayerScreen(
                                     }
                                 },
                                 onSpeed = { showSpeed = true },
+                                onEqualizer = { showEqualizer = true },
                                 onTimer = { showTimer = true },
                                 onShare = { context.shareTrack(viewModel.shareText(context), shareChooser) },
                                 onAddToPlaylist = { showPlaylists = true },
@@ -293,6 +299,7 @@ fun PlayerScreen(
                                 }
                             },
                             onSpeed = { showSpeed = true },
+                                onEqualizer = { showEqualizer = true },
                             onTimer = { showTimer = true },
                             onShare = { context.shareTrack(viewModel.shareText(context), shareChooser) },
                             onAddToPlaylist = { showPlaylists = true },
@@ -317,6 +324,15 @@ fun PlayerScreen(
             current = state.speed,
             onSelect = viewModel::setSpeed,
             onDismiss = { showSpeed = false },
+        )
+    }
+
+    if (showEqualizer) {
+        EqualizerDialog(
+            onDismiss = { showEqualizer = false },
+            onEnabled = viewModel::setEqualizerEnabled,
+            onBand = viewModel::setEqualizerBand,
+            onBass = viewModel::setEqualizerBass,
         )
     }
 
@@ -838,6 +854,7 @@ private fun SecondaryActions(
     onFavourite: () -> Unit,
     onDownload: () -> Unit,
     onSpeed: () -> Unit,
+    onEqualizer: () -> Unit,
     onTimer: () -> Unit,
     onShare: () -> Unit,
     onAddToPlaylist: () -> Unit,
@@ -852,6 +869,14 @@ private fun SecondaryActions(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SpeedButton(speed = speed, onClick = onSpeed)
+
+            OshoIconButton(
+                icon = Icons.Rounded.Tune,
+                contentDescription = "Equalizer",
+                onClick = onEqualizer,
+                iconSize = 22.dp,
+                tint = Color.White.copy(alpha = 0.75f),
+            )
 
             OshoIconButton(
                 icon = Icons.Rounded.Timer,
@@ -946,3 +971,77 @@ private const val DISMISS_DRAG_THRESHOLD = 28f
 
 /** Comfortable to hit in the dark; the drawn bar is a fraction of it. */
 private val SEEK_TOUCH_HEIGHT = 40.dp
+
+
+@Composable
+private fun EqualizerDialog(
+    onDismiss: () -> Unit,
+    onEnabled: (Boolean) -> Unit,
+    onBand: (Int, Int) -> Unit,
+    onBass: (Int) -> Unit,
+) {
+    var enabled by remember { mutableStateOf(false) }
+    val bands = remember { mutableStateListOf(0f, 0f, 0f, 0f, 0f) }
+    var bass by remember { mutableFloatStateOf(0f) }
+    val names = listOf("60 Hz", "230 Hz", "910 Hz", "3.6 kHz", "14 kHz")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Audio Equalizer") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Equalizer")
+                    Switch(
+                        checked = enabled,
+                        onCheckedChange = {
+                            enabled = it
+                            onEnabled(it)
+                        },
+                    )
+                }
+
+                names.forEachIndexed { index, name ->
+                    Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(name)
+                            Text("${bands[index].toInt()} dB")
+                        }
+                        Slider(
+                            value = bands[index],
+                            onValueChange = {
+                                bands[index] = it
+                                onBand(index, (it * 100).toInt())
+                            },
+                            valueRange = -15f..15f,
+                            enabled = enabled,
+                        )
+                    }
+                }
+
+                Text("Bass Boost: ${bass.toInt()}%")
+                Slider(
+                    value = bass,
+                    onValueChange = {
+                        bass = it
+                        onBass((it * 10).toInt())
+                    },
+                    valueRange = 0f..100f,
+                    enabled = enabled,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Done")
+            }
+        },
+    )
+}

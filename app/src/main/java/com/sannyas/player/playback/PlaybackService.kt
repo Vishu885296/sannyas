@@ -69,6 +69,7 @@ class PlaybackService : MediaLibraryService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private lateinit var player: ExoPlayer
+    private lateinit var audioEqualizerController: AudioEqualizerController
     private var mediaLibrarySession: MediaLibrarySession? = null
 
     /** Notification and Android Auto copy follows the app language. */
@@ -95,6 +96,9 @@ class PlaybackService : MediaLibraryService() {
             .setSeekBackIncrementMs(SEEK_BACK_MS)
             .setSeekForwardIncrementMs(SEEK_FORWARD_MS)
             .build()
+
+        audioEqualizerController = AudioEqualizerController(player.audioSessionId)
+        audioEqualizerController.initialize()
 
         mediaLibrarySession = MediaLibrarySession.Builder(this, player, LibrarySessionCallback())
             .setSessionActivity(openAppIntent())
@@ -164,6 +168,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         recovery.detach()
         sleepTimer.detach()
+        if (::audioEqualizerController.isInitialized) audioEqualizerController.release()
         serviceScope.cancel()
         mediaLibrarySession?.run {
             release()
@@ -265,6 +270,9 @@ class PlaybackService : MediaLibraryService() {
                 .buildUpon()
                 .add(SessionCommand(COMMAND_SEEK_BACK, android.os.Bundle.EMPTY))
                 .add(SessionCommand(COMMAND_SEEK_FORWARD, android.os.Bundle.EMPTY))
+                .add(SessionCommand(COMMAND_EQ_ENABLED, android.os.Bundle.EMPTY))
+                .add(SessionCommand(COMMAND_EQ_BAND, android.os.Bundle.EMPTY))
+                .add(SessionCommand(COMMAND_EQ_BASS, android.os.Bundle.EMPTY))
                 .build()
 
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
@@ -281,6 +289,16 @@ class PlaybackService : MediaLibraryService() {
             when (customCommand.customAction) {
                 COMMAND_SEEK_BACK -> player.seekBack()
                 COMMAND_SEEK_FORWARD -> player.seekForward()
+                COMMAND_EQ_ENABLED -> audioEqualizerController.setEnabled(
+                    args.getBoolean(KEY_EQ_ENABLED, false)
+                )
+                COMMAND_EQ_BAND -> audioEqualizerController.setBandLevel(
+                    args.getShort(KEY_EQ_BAND_INDEX, 0),
+                    args.getShort(KEY_EQ_BAND_LEVEL, 0)
+                )
+                COMMAND_EQ_BASS -> audioEqualizerController.setBassStrength(
+                    args.getShort(KEY_EQ_BASS_STRENGTH, 0)
+                )
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
@@ -398,6 +416,13 @@ class PlaybackService : MediaLibraryService() {
 
         const val COMMAND_SEEK_BACK = "com.sannyas.player.SEEK_BACK"
         const val COMMAND_SEEK_FORWARD = "com.sannyas.player.SEEK_FORWARD"
+        const val COMMAND_EQ_ENABLED = "com.sannyas.player.EQ_ENABLED"
+        const val COMMAND_EQ_BAND = "com.sannyas.player.EQ_BAND"
+        const val COMMAND_EQ_BASS = "com.sannyas.player.EQ_BASS"
+        const val KEY_EQ_ENABLED = "eq_enabled"
+        const val KEY_EQ_BAND_INDEX = "eq_band_index"
+        const val KEY_EQ_BAND_LEVEL = "eq_band_level"
+        const val KEY_EQ_BASS_STRENGTH = "eq_bass_strength"
 
         const val SEEK_BACK_MS = 15_000L
         const val SEEK_FORWARD_MS = 30_000L

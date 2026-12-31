@@ -349,6 +349,39 @@ class PlayerConnection @Inject constructor(
         }
     }
 
+    // ---- Audio Equalizer --------------------------------------------------
+
+    fun setEqualizerEnabled(enabled: Boolean) = withController { controller ->
+        val command = SessionCommand(PlaybackService.COMMAND_EQ_ENABLED, android.os.Bundle.EMPTY)
+        if (controller.isSessionCommandAvailable(command)) {
+            val args = android.os.Bundle().apply {
+                putBoolean(PlaybackService.KEY_EQ_ENABLED, enabled)
+            }
+            controller.sendCustomCommand(command, args)
+        }
+    }
+
+    fun setEqualizerBand(band: Int, level: Int) = withController { controller ->
+        val command = SessionCommand(PlaybackService.COMMAND_EQ_BAND, android.os.Bundle.EMPTY)
+        if (controller.isSessionCommandAvailable(command)) {
+            val args = android.os.Bundle().apply {
+                putShort(PlaybackService.KEY_EQ_BAND_INDEX, band.toShort())
+                putShort(PlaybackService.KEY_EQ_BAND_LEVEL, level.toShort())
+            }
+            controller.sendCustomCommand(command, args)
+        }
+    }
+
+    fun setEqualizerBass(strength: Int) = withController { controller ->
+        val command = SessionCommand(PlaybackService.COMMAND_EQ_BASS, android.os.Bundle.EMPTY)
+        if (controller.isSessionCommandAvailable(command)) {
+            val args = android.os.Bundle().apply {
+                putShort(PlaybackService.KEY_EQ_BASS_STRENGTH, strength.coerceIn(0, 1000).toShort())
+            }
+            controller.sendCustomCommand(command, args)
+        }
+    }
+
     fun seekBack() = withController { it.sendCustomCommandSafely(PlaybackService.COMMAND_SEEK_BACK) }
 
     fun seekForward() =

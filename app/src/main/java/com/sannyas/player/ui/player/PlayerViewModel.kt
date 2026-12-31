@@ -114,6 +114,17 @@ class PlayerViewModel @Inject constructor(
     fun toggleShuffle() = playerConnection.toggleShuffle()
     fun cycleRepeat() = playerConnection.cycleRepeatMode()
     fun setSpeed(speed: Float) = playerConnection.setSpeed(speed)
+
+    // ---- Audio Equalizer --------------------------------------------------
+    fun setEqualizerEnabled(enabled: Boolean) =
+        playerConnection.setEqualizerEnabled(enabled)
+
+    fun setEqualizerBand(band: Int, level: Int) =
+        playerConnection.setEqualizerBand(band, level)
+
+    fun setEqualizerBass(strength: Int) =
+        playerConnection.setEqualizerBass(strength)
+
     fun playQueueItem(index: Int) = playerConnection.playAt(index)
     fun removeQueueItem(index: Int) = playerConnection.removeFromQueue(index)
     fun moveQueueItem(from: Int, to: Int) = playerConnection.moveInQueue(from, to)
